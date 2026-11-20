@@ -133,7 +133,10 @@ int main(int argc, char *argv[]){
 		printf("Error: no sufficient args.\n");
 		return 0;
 	} 
-	const int gpuCount=2;
+
+	int gpuCount;
+	CUDACALL(cudaGetDeviceCount(&gpuCount));
+	printf("%u devices detected\n",gpuCount);
 	
 	u32 ntip=atoi(argv[4]);
 	FILE *file_y;

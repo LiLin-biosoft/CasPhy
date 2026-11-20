@@ -27,7 +27,7 @@ In the R console, install CasPhy and its dependencies:
 install.packages("ape") ## developed on version 5.8.1
 install.packages("bigmemory") ## developed on version 4.6.4
 install.packages("jsonlite") ## developed on version 2.0.0
-install.packages("CasPhy_1.5.7.tar.gz")
+install.packages("CasPhy_1.5.8.tar.gz")
 ```
 Installation will take several minutes.
 
