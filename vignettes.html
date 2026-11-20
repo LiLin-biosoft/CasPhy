@@ -11,7 +11,7 @@
 
 <meta name="author" content="Li Lin" />
 
-<meta name="date" content="2026-10-18" />
+<meta name="date" content="2026-11-13" />
 
 <title>CasPhy</title>
 
@@ -1516,7 +1516,7 @@ border-radius: 0px;
 
 <h1 class="title toc-ignore">CasPhy</h1>
 <h4 class="author">Li Lin</h4>
-<h4 class="date">2026-10-18</h4>
+<h4 class="date">2026-11-13</h4>
 
 </div>
 
@@ -1857,9 +1857,18 @@ into account. <code>file_backed</code> is a parameter passed to the
 bigmemory package specifying whether the matrix is stored in memory or
 in a file. <code>vft_cmd</code> is the running command for VeryFastTree.
 <code>-nt</code>, specifying the input file, is added automatically.
-Other options can be specified in this string. After phylogenetic
-reconstruction, the result is compared with the true phylogeny using the
-Robinson-Foulds distance (near 0.12).</p>
+Other options can be specified in this string. In the VeryFastTree
+version, the total number of threads created is given by the number of
+jobs in CasPhy multiplied by the number of threads in VeryFastTree.
+However, since VeryFastTree only uses multi-threaded computing in the
+early stage, this number can exceed the number of logical cores to
+improve average CPU usage during runtime. To prevent thread
+oversubscription in the early stage, each job sleeps for a few seconds.
+<code>wait_time</code> specifies the sleep time. Each job waits for
+<code>wait_time*N/1000</code>, where <code>N</code> is the total number
+of OTUs in the jobs before it.</p>
+<p>After phylogenetic reconstruction, the result is compared with the
+true phylogeny using the Robinson-Foulds distance (near 0.12).</p>
 <pre><code>phys&lt;-h.partial.join.vft(
   input_file=&quot;run1_1024.bin&quot;,
   splt=splt,
@@ -1869,6 +1878,7 @@ Robinson-Foulds distance (near 0.12).</p>
   nbp_threshold=1000,
   file_backed=T,
   vft_cmd=&quot;VeryFastTree -nosupport -fastest -threads 8&quot;,
+  wait_time=5,
   cuda_path=&quot;~/CasPhy/&quot;,
   ncore=10
 )

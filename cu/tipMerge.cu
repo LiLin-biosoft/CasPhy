@@ -143,7 +143,10 @@ __host__ int transitionRoot(int* const transition,int idx){
 int main(int argc, char *argv[]){
 	setbuf(stdout, NULL); 
 	clock_t start = clock();
-	// int gpuCount=2;
+	clock_t gpu_start;
+	clock_t gpu_end;
+	double gpu_time_taken=0;
+	
 	int gpuCount;
 	CUDACALL(cudaGetDeviceCount(&gpuCount));
 	printf("%u devices detected\n",gpuCount);
@@ -276,7 +279,6 @@ int main(int argc, char *argv[]){
 	}
 	u32 nCategory=0;
 	
-	double gpu_taken=0;
 	u32* nblockGPU=(u32*)(malloc(sizeof(u32)*(gpuCount)));
 	u32* bidOffset=(u32*)(malloc(sizeof(u32)*(gpuCount+1)));
 	
@@ -306,10 +308,13 @@ int main(int argc, char *argv[]){
 					cudaMemcpyHostToDevice,s_run[gpuIdx]
 				));
 			}
+			gpu_start=clock();
 			for(u32 gpuIdx=0;gpuIdx<gpuCount;++gpuIdx){
 				CUDACALL(cudaSetDevice(gpuIdx));
 				CUDACALL(cudaStreamSynchronize(s_run[gpuIdx]));
 			}
+			gpu_end=clock();
+			gpu_time_taken += ((double) (gpu_end - gpu_start)) / CLOCKS_PER_SEC;
 		}
 		
 		for(u32 j=0;j<i+nCache;j++){
@@ -345,7 +350,6 @@ int main(int argc, char *argv[]){
 					}
 				}
 				
-				clock_t gpu_start=clock();
 				memcpy(neighborIndices_tmp,neighborIndices[j],sizeof(u32)*nNeighbor[j]);
 				for(u32 gpuIdx=0;gpuIdx<gpuCount;++gpuIdx){
 					CUDACALL(cudaSetDevice(gpuIdx));
@@ -371,12 +375,13 @@ int main(int argc, char *argv[]){
 						cudaMemcpyDeviceToHost,s_run[gpuIdx]
 					));
 				}
+				gpu_start=clock();
 				for(u32 gpuIdx=0;gpuIdx<gpuCount;++gpuIdx){
 					CUDACALL(cudaSetDevice(gpuIdx));
 					CUDACALL(cudaStreamSynchronize(s_run[gpuIdx]));
 				}
-				clock_t gpu_end=clock();
-				gpu_taken += ((double) (gpu_end - gpu_start)) / CLOCKS_PER_SEC;
+				gpu_end=clock();
+				gpu_time_taken += ((double) (gpu_end - gpu_start)) / CLOCKS_PER_SEC;
 				for(u32 k=0;k<nIdxRun;k++){
 					u32 tmpIdx=idxRun[k];
 					u32 tmpShared=nShared[k];
@@ -456,6 +461,7 @@ int main(int argc, char *argv[]){
 	double time_taken;
 	time_taken = ((double) (end - start)) / CLOCKS_PER_SEC;
 	printf("tipMerge: %.2fs elapsed for %u tips.\n",time_taken,ntip);
-	printf("tipMerge: %.2fs elapsed in GPU.\n",gpu_taken);
+	printf("tipMerge: %.2fs elapsed for %u tips in GPU.\n",gpu_time_taken,ntip);
+	
     return 0;
 }

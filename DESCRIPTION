@@ -1,7 +1,7 @@
 Package: CasPhy
 Type: Package
 Title: Phylogeney reconstruction
-Version: 1.5.7
+Version: 1.5.8
 Date: 2024-12-19
 Author: Li Lin
 Maintainer: Li Lin <linli@shanghaitech.edu.cn>

@@ -111,6 +111,9 @@ __host__ void int2idx(u32* const ve,u32 const size,u32* const output,u32* nIdx) 
 int main(int argc, char *argv[]) {
 	setbuf(stdout, NULL);
 	clock_t start = clock();
+	clock_t gpu_start;
+	clock_t gpu_end;
+	double gpu_time_taken=0;
 
 	if(argc < 3) {
 		printf("Error: no sufficient args.\n");
@@ -156,10 +159,13 @@ int main(int argc, char *argv[]) {
 			nCache=ntip-i;
 		}
 		fread(matRaw, sizeof(u32), nbinRaw*nCache, file);
+		gpu_start=clock();
 		CUDACALL(cudaMemcpy2D(matRaw_gpu, pitchRaw, 
 		             matRaw, nbinRaw * sizeof(u32),
 		             nbinRaw * sizeof(u32), nCache,
 		             cudaMemcpyHostToDevice));
+		gpu_end=clock();
+		gpu_time_taken += ((double)(gpu_end - gpu_start)) / CLOCKS_PER_SEC;
 		packMatKernel<<<nCache,32>>>(matRaw_gpu,nCache,nbinRaw,pitchRaw,
 		                        (u32*)((char*)(mat_gpu[0])+i*pitch[0]),ncol,pitch[0]);
 	}
@@ -204,7 +210,12 @@ int main(int argc, char *argv[]) {
 				sizeof(u32)*ncol,nCache,
 				cudaMemcpyDeviceToHost,s_run[0]
 			));
+			
+			gpu_start=clock();
 			CUDACALL(cudaStreamSynchronize(s_run[0]));
+			gpu_end=clock();
+			gpu_time_taken += ((double)(gpu_end - gpu_start)) / CLOCKS_PER_SEC;
+			
 			for(u32 gpuIdx=1;gpuIdx<gpuCount;++gpuIdx){
 				CUDACALL(cudaSetDevice(gpuIdx));
 				CUDACALL(cudaMemcpy2DAsync(
@@ -214,10 +225,13 @@ int main(int argc, char *argv[]) {
 					cudaMemcpyHostToDevice,s_run[gpuIdx]
 				))		
 			}
+			gpu_start=clock();
 			for(u32 gpuIdx=1;gpuIdx<gpuCount;++gpuIdx){
 				CUDACALL(cudaSetDevice(gpuIdx));
 				CUDACALL(cudaStreamSynchronize(s_run[gpuIdx]));
 			}
+			gpu_end=clock();
+			gpu_time_taken += ((double)(gpu_end - gpu_start)) / CLOCKS_PER_SEC;
 		}
 		free(mat);
 	}
@@ -287,6 +301,7 @@ int main(int argc, char *argv[]) {
 			}
 		}
 		
+		gpu_start=clock();
 		for(u32 gpuIdx=0;gpuIdx<gpuCount;++gpuIdx){
 			CUDACALL(cudaSetDevice(gpuIdx));
 			CUDACALL(cudaStreamSynchronize(s_run[gpuIdx]));
@@ -298,6 +313,8 @@ int main(int argc, char *argv[]) {
 				isNeighbor_gpu[gpuIdx]+binOffset, radius,bidOffset[gpuIdx]
 			);
 		}
+		gpu_end=clock();
+		gpu_time_taken += ((double)(gpu_end - gpu_start)) / CLOCKS_PER_SEC;
 		
 		u32 binOffset_previous=(i-1)>>5;
 		u32 rowOffset_previous=binOffset_previous<<5;
@@ -316,6 +333,8 @@ int main(int argc, char *argv[]) {
 		fwrite(idxCache[selfIdx].data(), sizeof(u32), nIdxCache[selfIdx], output_idx);
 		idxCache[selfIdx].clear();
 		idxCache[selfIdx].shrink_to_fit();
+		
+		gpu_start=clock();
 		for(u32 gpuIdx=0;gpuIdx<gpuCount;++gpuIdx){
 			CUDACALL(cudaSetDevice(gpuIdx));
 			CUDACALL(cudaStreamSynchronize(s_run[gpuIdx]));
@@ -324,6 +343,8 @@ int main(int argc, char *argv[]) {
 				sizeof(u32)*nblockGPU[gpuIdx], cudaMemcpyDeviceToHost,s_run[gpuIdx]
 			));			
 		}
+		gpu_end=clock();
+		gpu_time_taken += ((double)(gpu_end - gpu_start)) / CLOCKS_PER_SEC;
 	}
 
 	printf("\n");
@@ -332,10 +353,14 @@ int main(int argc, char *argv[]) {
 	u32 rowOffset=binOffset<<5;
 	u32 selfIdx=ntip-1;
 
+	gpu_start=clock();
 	for(u32 gpuIdx=0;gpuIdx<gpuCount;++gpuIdx){
 		CUDACALL(cudaSetDevice(gpuIdx));
 		CUDACALL(cudaStreamSynchronize(s_run[gpuIdx]));
 	}
+	gpu_end=clock();
+	gpu_time_taken += ((double)(gpu_end - gpu_start)) / CLOCKS_PER_SEC;
+	
 	int2idx(isNeighbor+binOffset, nbin-binOffset, idx, &nIdx);
 	for(u32 j=0;j<nIdx;j++){
 		u32 neighborIdx=idx[j]+rowOffset;
@@ -375,6 +400,7 @@ int main(int argc, char *argv[]) {
 	clock_t end = clock();
 	double time_taken = ((double)(end - start)) / CLOCKS_PER_SEC;
 	printf("radiusNeighborDNA: %.2fs elapsed for %u tips.\n", time_taken, ntip);
+	printf("radiusNeighborDNA: %.2fs elapsed for %u tips in GPUs.\n", gpu_time_taken, ntip);
 
 	return 0;
 }

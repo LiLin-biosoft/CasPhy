@@ -164,6 +164,9 @@ int main(int argc, char *argv[]){
 	clock_t start = clock();
 	double time_cpu1=0;
 	double time_cpu2=0;
+	clock_t gpu_start;
+	clock_t gpu_end;
+	double gpu_time_taken=0;
 
 	if(argc<3){
 		printf("Error: no sufficient args.\n");
@@ -218,10 +221,13 @@ int main(int argc, char *argv[]){
 			));
 		}
 		memcpy(mat+i*ntip,oneLine,sizeof(u32)*ntip);
+		gpu_start=clock();
 		for(u32 gpuIdx=0;gpuIdx<gpuCount;++gpuIdx){
 			CUDACALL(cudaSetDevice(gpuIdx));
 			CUDACALL(cudaStreamSynchronize(s_run[gpuIdx]));
 		}
+		gpu_end=clock();
+		gpu_time_taken += ((double)(gpu_end - gpu_start)) / CLOCKS_PER_SEC;
 	}
 	fclose(file);
 	CUDACALL(cudaFreeHost(oneLine));
@@ -337,8 +343,11 @@ int main(int argc, char *argv[]){
 	    }
 
 		gpuIdx=(gpuIdx+1)%gpuCount;
+		gpu_start=clock();
 		CUDACALL(cudaSetDevice(gpuIdx));
 		CUDACALL(cudaStreamSynchronize(s_run[gpuIdx]));
+		gpu_end=clock();
+		gpu_time_taken += ((double)(gpu_end - gpu_start)) / CLOCKS_PER_SEC;
 		clock_t t0=clock();
 		nMutate=0;
 		for(u32 j=0;j<nrow;j++){
@@ -382,8 +391,11 @@ int main(int argc, char *argv[]){
 		
 		previous_gpuIdx=(previous_gpuIdx+1)%gpuCount;
 		u32 selfIdx=i-1;
+		gpu_start=clock();
 		CUDACALL(cudaSetDevice(previous_gpuIdx));
 		CUDACALL(cudaStreamSynchronize(s_run[previous_gpuIdx]));
+		gpu_end=clock();
+		gpu_time_taken += ((double)(gpu_end - gpu_start)) / CLOCKS_PER_SEC;
 		t0=clock();
 		for(u32 j=0;j<nIdx[previous_gpuIdx];j++){
 			u32 neighborIdx=idx[previous_gpuIdx][j];
@@ -413,8 +425,11 @@ int main(int argc, char *argv[]){
 
 	previous_gpuIdx=(previous_gpuIdx+1)%gpuCount;
 	u32 selfIdx=ntip-1;
+	gpu_start=clock();
 	CUDACALL(cudaSetDevice(previous_gpuIdx));
 	CUDACALL(cudaStreamSynchronize(s_run[previous_gpuIdx]));
+	gpu_end=clock();
+	gpu_time_taken += ((double)(gpu_end - gpu_start)) / CLOCKS_PER_SEC;
 	for(u32 j=0;j<nIdx[previous_gpuIdx];j++){
 		u32 neighborIdx=idx[previous_gpuIdx][j];
 		idxCache[selfIdx].push_back(neighborIdx);
@@ -465,6 +480,7 @@ int main(int argc, char *argv[]){
 	double time_taken;
 	time_taken = ((double) (end - start)) / CLOCKS_PER_SEC;
 	printf("radiusNeighbor: %.2fs elapsed for %u tips.\n",time_taken,ntip);
-	printf("CPUtime: %.2fs,%.2fs elapsed.\n",time_cpu1,time_cpu2);
+	printf("radiusNeighbor: %.2fs elapsed for %u tips in GPUs.\n", gpu_time_taken, ntip);
+	//printf("CPUtime: %.2fs,%.2fs elapsed.\n",time_cpu1,time_cpu2);
     return 0;
 }

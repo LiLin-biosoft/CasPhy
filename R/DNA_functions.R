@@ -59,6 +59,7 @@ break.pp<-function(phy,root_node,break_node){
 partial.join.vft<-function(j,mat_desc,tipname,matfile,splt,layer,prefix,cuda_path,sample_size=0.1,
                            pct_threshold=0.001,nbp_threshold=200,
                            vft_cmd="VeryFastTree -nosupport -fastest -threads 8",
+                           lag_time=NULL,
                            outgroup_mode=0,break_mode=1){
   ## outgroup_mode=0 use true OTUs
   ## outgroup_mode=1 use pseudo OTUs in the same layer
@@ -91,7 +92,13 @@ partial.join.vft<-function(j,mat_desc,tipname,matfile,splt,layer,prefix,cuda_pat
     paste0(prefix,"__M",j,".nwk",sep=""),
     paste0(prefix,"__M",j,".vftlog")
   )
+  if(is.null(lag_time)){
+    sleep_time<-0
+  }else{
+    sleep_time<-lag_time[as.character(j)]
+  }
   system(paste0(
+    "sleep ",sleep_time,";",
     vft_cmd," ",
     "-nt ",prefix,"__M",j,".fasta ",
     " 1>",prefix,"__M",j,".nwk 2>",prefix,"__M",j,".vftlog"
@@ -174,7 +181,7 @@ partial.join.vft<-function(j,mat_desc,tipname,matfile,splt,layer,prefix,cuda_pat
 }
 
 h.partial.join.vft<-function(input_file,splt,prefix,sample_size=1,pct_threshold=0.001,nbp_threshold=NULL,file_backed=F,
-                             vft_cmd="VeryFastTree -nosupport -fastest -threads 8",cuda_path,ncore){
+                             vft_cmd="VeryFastTree -nosupport -fastest -threads 8",wait_time=0,cuda_path,ncore){
   
   cat(as.character(Sys.time()),"pvft start",fill=T)
   ntip<-nrow(splt)
@@ -216,7 +223,8 @@ h.partial.join.vft<-function(input_file,splt,prefix,sample_size=1,pct_threshold=
       return(get.phySize(inTip))
     })
     clustIdx<-clustIdx[order(clusterSize,decreasing=T)]
-    
+    clusterSize<-sort(clusterSize,decreasing=T)
+
     cat(
       as.character(Sys.time()),
       "layer:",layer,
@@ -232,8 +240,13 @@ h.partial.join.vft<-function(input_file,splt,prefix,sample_size=1,pct_threshold=
         ncoreRun<-ncore[ncoreIdx]
       }
       
+      runIdx<-(nProcessed+1):min((nProcessed+ncoreRun),length(clustIdx))
+      cumSize<-diffinv(clusterSize[runIdx])
+      lag_time<-floor(cumSize[1:length(runIdx)]*wait_time/1000)
+      names(lag_time)<-clustIdx[runIdx]
+
       cl<-makeForkCluster(ncoreRun)
-      tmp_res<-parLapply(cl,clustIdx[(nProcessed+1):min((nProcessed+ncoreRun),length(clustIdx))],partial.join.vft,
+      tmp_res<-parLapply(cl,clustIdx[runIdx],partial.join.vft,
                          mat_desc=mat_desc,
                          tipname=tipname,
                          matfile=matfile,
@@ -245,6 +258,7 @@ h.partial.join.vft<-function(input_file,splt,prefix,sample_size=1,pct_threshold=
                          pct_threshold=pct_threshold,
                          nbp_threshold=nbp_threshold,
                          vft_cmd=vft_cmd,
+                         lag_time=lag_time,
                          outgroup_mode=0
       )
       stopCluster(cl)
